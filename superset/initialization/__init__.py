@@ -23,7 +23,6 @@ import sys
 from typing import Any, Callable, TYPE_CHECKING
 
 import wtforms_json
-from colorama import Fore, Style
 from deprecation import deprecated
 from flask import abort, current_app, Flask, redirect, request, session, url_for
 from flask_appbuilder import expose, IndexView
@@ -604,9 +603,8 @@ class SupersetAppInitializer:  # pylint: disable=too-many-public-methods
                     with extension_context(extension.manifest):
                         eager_import(backend.entrypoint)
 
-                except Exception as ex:  # pylint: disable=broad-except  # noqa: S110
-                    # Surface exceptions during initialization of extensions
-                    print(ex)
+                except Exception:  # pylint: disable=broad-except
+                    logger.exception("Failed to initialize extension")
 
     def init_app_in_ctx(self) -> None:
         """
@@ -757,9 +755,9 @@ class SupersetAppInitializer:  # pylint: disable=too-many-public-methods
         except Exception:
             db_uri = self.database_uri
             safe_uri = make_url_safe(db_uri) if db_uri else "Not configured"
-            print(
-                f"{Fore.RED}ERROR: Cannot connect to database {safe_uri}\n"
-                f"NOTE: Most CLI commands require a database{Style.RESET_ALL}"
+            logger.error(
+                "Cannot connect to database %s. Most CLI commands require a database.",
+                safe_uri,
             )
 
     def init_app(self) -> None:
