@@ -91,14 +91,15 @@ def init() -> None:
 def version(verbose: bool) -> None:
     """Prints the current version number"""
 
-    print(Fore.BLUE + "-=" * 15)
-    print(
-        Fore.YELLOW
-        + "Superset "
-        + Fore.CYAN
-        + f"{current_app.config['VERSION_STRING']}"
+    separator = f"{Fore.BLUE}{'-=' * 15}"
+    logger.info(separator)
+    logger.info(
+        "%sSuperset %s%s",
+        Fore.YELLOW,
+        Fore.CYAN,
+        current_app.config["VERSION_STRING"],
     )
-    print(Fore.BLUE + "-=" * 15)
+    logger.info(separator)
     if verbose:
-        print("[DB] : " + f"{db.engine}")
-    print(Style.RESET_ALL)
+        logger.info("[DB] : %s", db.engine)
+    logger.info(Style.RESET_ALL)
