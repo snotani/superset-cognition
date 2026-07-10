@@ -15,12 +15,15 @@
 # specific language governing permissions and limitations
 # under the License.
 
+from unittest.mock import patch
+
 import pytest
 from flask import current_app
 from marshmallow import ValidationError
 
 from superset.charts.schemas import (
     ChartDataProphetOptionsSchema,
+    ChartDataQueryContextSchema,
     ChartDataQueryObjectSchema,
     get_time_grain_choices,
 )
@@ -133,6 +136,40 @@ def test_chart_data_query_object_schema_time_grain_sqla_validation(
     }
     result = schema.load(none_data)
     assert result["extras"]["time_grain_sqla"] is None
+
+
+def test_chart_data_query_context_schema_requires_datasource_and_queries(
+    app_context: None,
+) -> None:
+    """Chart data requests must include the fields required by QueryContextFactory."""
+    schema = ChartDataQueryContextSchema()
+
+    with pytest.raises(ValidationError) as exc_info:
+        schema.load({})
+
+    assert exc_info.value.messages == {
+        "datasource": ["Missing data for required field."],
+        "queries": ["Missing data for required field."],
+    }
+
+
+def test_chart_data_query_context_schema_loads_empty_query_list(
+    app_context: None,
+) -> None:
+    """A valid datasource with no query objects remains valid."""
+    query_context = object()
+    with patch(
+        "superset.common.query_context_factory.QueryContextFactory.create",
+        return_value=query_context,
+    ):
+        result = ChartDataQueryContextSchema().load(
+            {
+                "datasource": {"id": 1, "type": "table"},
+                "queries": [],
+            }
+        )
+
+    assert result is query_context
 
 
 @pytest.mark.parametrize(

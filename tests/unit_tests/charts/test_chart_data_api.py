@@ -16,9 +16,11 @@
 # under the License.
 from __future__ import annotations
 
-from unittest.mock import MagicMock
+import inspect
+from unittest.mock import MagicMock, Mock
 
-from flask import Flask, g
+from flask import current_app, Flask, g
+from marshmallow import ValidationError
 
 from superset.utils import json
 
@@ -100,3 +102,31 @@ def test_extract_export_filename_preserves_normal_name() -> None:
 def test_extract_export_filename_all_special_falls_back_to_none() -> None:
     """A name with no usable characters becomes None (generated downstream)."""
     assert _extract_filename("***") is None
+
+
+def test_post_chart_data_missing_query_context_fields_returns_bad_request(
+    app_context: None,
+) -> None:
+    """Missing query-context fields are returned as a client validation error."""
+    from superset.charts.data.api import ChartDataRestApi
+
+    api = ChartDataRestApi.__new__(ChartDataRestApi)
+    api._create_query_context_from_form = Mock(
+        side_effect=ValidationError(
+            {
+                "datasource": ["Missing data for required field."],
+                "queries": ["Missing data for required field."],
+            }
+        )
+    )
+
+    with current_app.test_request_context("/", method="POST", json={}):
+        response = inspect.unwrap(ChartDataRestApi.data)(api)
+
+    assert response.status_code == 400
+    expected_message = (
+        "Request is incorrect: "
+        "{'datasource': ['Missing data for required field.'], "
+        "'queries': ['Missing data for required field.']}"
+    )
+    assert response.json == {"message": expected_message}
